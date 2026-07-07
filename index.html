@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Raum-Füllung Simulation (17.190,25 m³)</title>
+    <!-- Tailwind CSS für modernes UI-Design -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js für die 3D-Darstellung -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- OrbitControls für Kamera-Interaktion -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- FontAwesome für schöne Symbole -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            user-select: none;
+        }
+        /* Custom Scrollbar für die Sidebar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.05);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.5);
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col md:flex-row overflow-hidden">
+
+    <!-- Steuerungspanel / Sidebar -->
+    <div class="w-full md:w-96 bg-slate-800 p-6 flex flex-col justify-between shadow-2xl border-b md:border-b-0 md:border-r border-slate-700 z-10 overflow-y-auto max-h-[40vh] md:max-h-screen">
+        <div>
+            <!-- Header -->
+            <div class="flex items-center space-x-3 mb-6">
+                <div class="p-2.5 bg-blue-600 rounded-lg text-white shadow-lg shadow-blue-500/30">
+                    <i class="fa-solid fa-cubes text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight">Raum-Simulation</h1>
+                    <p class="text-xs text-slate-400">Volumen-Visualisierung</p>
+                </div>
+            </div>
+
+            <hr class="border-slate-700 mb-6" />
+
+            <!-- Info Boxen -->
+            <div class="space-y-4 mb-6">
+                <!-- Großer Raum -->
+                <div class="bg-slate-700/40 p-4 rounded-xl border border-slate-700/60">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-blue-400">Hauptraum (Groß)</span>
+                        <span class="text-xs bg-blue-500/20 text-blue-300 px-2 py-0.5 rounded">Vorgabe</span>
+                    </div>
+                    <div class="text-2xl font-black text-white">17.190,25 <span class="text-sm font-normal text-slate-400">m³</span></div>
+                    <div class="text-xs text-slate-400 mt-1 flex justify-between">
+                        <span>Maße: 38,5m × 47,0m × 9,5m</span>
+                        <span>(Breite × Tiefe × Höhe)</span>
+                    </div>
+                </div>
+
+                <!-- Kleiner Quader -->
+                <div class="bg-slate-700/40 p-4 rounded-xl border border-slate-700/60">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Großer Quader (Element)</span>
+                        <span class="text-xs bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded">Element</span>
+                    </div>
+                    <div class="text-2xl font-black text-white">175,50 <span class="text-sm font-normal text-slate-400">m³</span></div>
+                    <div class="text-xs text-slate-400 mt-1 flex justify-between">
+                        <span>Maße: 7,5m × 7,8m × 3,0m</span>
+                        <span>(Breite × Tiefe × Höhe)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mathematischer Vergleich -->
+            <div class="bg-blue-950/40 border border-blue-900/50 rounded-xl p-4 mb-6">
+                <h3 class="text-xs font-bold text-blue-300 uppercase tracking-wider mb-2">Rechnerische Kapazität</h3>
+                <div class="flex justify-between items-baseline mb-1">
+                    <span class="text-sm text-slate-300">Mathematisches Maximum:</span>
+                    <span id="math-max" class="text-lg font-bold text-white">97,95 <span class="text-xs font-normal text-slate-400">Stk.</span></span>
+                </div>
+                <div class="flex justify-between items-baseline">
+                    <span class="text-sm text-slate-300">Praktisch stapelbar*:</span>
+                    <span id="max-stackable" class="text-lg font-bold text-emerald-400">90 <span class="text-xs font-normal text-slate-400">Stk.</span></span>
+                </div>
+                <p class="text-[10px] text-slate-400 mt-2 italic leading-tight">
+                    * Berücksichtigt die realen Abmessungen beim ordentlichen Stapeln ohne Drehung (5 x 6 x 3 Reihen).
+                </p>
+            </div>
+
+            <!-- Interaktiver Schieberegler -->
+            <div class="bg-slate-900/60 p-4 rounded-xl border border-slate-800 space-y-4">
+                <div class="flex justify-between items-center">
+                    <label for="cube-slider" class="text-sm font-semibold text-slate-300">Anzahl Quader:</label>
+                    <span id="slider-val" class="text-2xl font-black text-blue-400">0</span>
+                </div>
+                
+                <input 
+                    type="range" 
+                    id="cube-slider" 
+                    min="0" 
+                    max="90" 
+                    value="0" 
+                    class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-blue-500 focus:outline-none"
+                >
+
+                <!-- Schnellwahl Buttons -->
+                <div class="grid grid-cols-4 gap-2">
+                    <button onclick="setSliderValue(0)" class="bg-slate-800 hover:bg-slate-700 text-[10px] py-1.5 rounded transition font-medium border border-slate-700">Löschen</button>
+                    <button onclick="setSliderValue(25)" class="bg-slate-800 hover:bg-slate-700 text-[10px] py-1.5 rounded transition font-medium border border-slate-700">25</button>
+                    <button onclick="setSliderValue(60)" class="bg-slate-800 hover:bg-slate-700 text-[10px] py-1.5 rounded transition font-medium border border-slate-700">60</button>
+                    <button id="btn-max" onclick="setSliderValue(90)" class="bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-[10px] py-1.5 rounded transition font-bold">MAX (90)</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Status / Auslastung -->
+        <div class="mt-6 pt-4 border-t border-slate-700 space-y-3">
+            <div>
+                <div class="flex justify-between text-xs font-semibold mb-1">
+                    <span class="text-slate-400">Genutzter Raum:</span>
+                    <span id="utilized-volume" class="text-white">0,00 m³</span>
+                </div>
+                <div class="w-full bg-slate-700 rounded-full h-2.5">
+                    <div id="utilization-bar" class="bg-blue-500 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+            <div class="flex justify-between items-center text-xs text-slate-400">
+                <span>Raumauslastung:</span>
+                <span id="utilization-percent" class="font-bold text-white">0.0 %</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3D Canvas Bereich -->
+    <div class="flex-1 relative h-[60vh] md:h-screen">
+        <!-- Kamera- / Interaktions-Hinweis -->
+        <div class="absolute top-4 left-4 z-10 pointer-events-none bg-slate-900/80 backdrop-blur-md px-4 py-2.5 rounded-xl border border-slate-700/50 shadow-lg">
+            <div class="flex items-center space-x-2 text-xs text-slate-300">
+                <i class="fa-solid fa-arrows-to-eye text-blue-400 animate-pulse"></i>
+                <span>Gedrückt halten & Ziehen zum Drehen | Scrollen zum Zoomen</span>
+            </div>
+        </div>
+
+        <div id="canvas-container" class="w-full h-full"></div>
+
+        <!-- 3D Layer Legende / Controls im Canvas -->
+        <div class="absolute bottom-4 right-4 z-10 flex space-x-2">
+            <button id="toggle-grid" class="bg-slate-800/90 hover:bg-slate-700 text-slate-200 p-2.5 rounded-xl border border-slate-700 shadow-lg text-xs transition flex items-center space-x-2">
+                <i class="fa-solid fa-border-all"></i>
+                <span>Gitter</span>
+            </button>
+            <button id="reset-cam" class="bg-slate-800/90 hover:bg-slate-700 text-slate-200 p-2.5 rounded-xl border border-slate-700 shadow-lg text-xs transition flex items-center space-x-2">
+                <i class="fa-solid fa-camera-rotate"></i>
+                <span>Ansicht zurücksetzen</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Javascript Logik -->
+    <script>
+        // --- Globale Konstanten für die Simulation ---
+        // Raum-Spezifikationen (38,5m * 47,0m * 9,5m = 17.190,25 m³)
+        const ROOM_W = 38.5;
+        const ROOM_D = 47.0;
+        const ROOM_H = 9.5;
+        const ROOM_VOLUME = 17190.25;
+
+        // Quader-Spezifikationen (7,5m * 7,8m * 3,0m = 175,5 m³)
+        const BOX_W = 7.5;
+        const BOX_D = 7.8;
+        const BOX_H = 3.0;
+        const BOX_VOLUME = 175.5;
+
+        // Berechne, wie viele Boxen pro Achse maximal reinpassen
+        const COLS_X = Math.floor(ROOM_W / BOX_W); // 5 (38.5 / 7.5)
+        const COLS_Z = Math.floor(ROOM_D / BOX_D); // 6 (47.0 / 7.8)
+        const COLS_Y = Math.floor(ROOM_H / BOX_H); // 3 (9.5 / 3.0)
+        const MAX_BOXES = COLS_X * COLS_Z * COLS_Y; // 5 * 6 * 3 = 90
+
+        // Setup UI limits dynamically
+        document.getElementById('math-max').innerHTML = `${(ROOM_VOLUME / BOX_VOLUME).toFixed(2).replace('.', ',')} <span class="text-xs font-normal text-slate-400">Stk.</span>`;
+        document.getElementById('max-stackable').innerHTML = `${MAX_BOXES} <span class="text-xs font-normal text-slate-400">Stk.</span>`;
+        const slider = document.getElementById('cube-slider');
+        slider.max = MAX_BOXES;
+        document.getElementById('btn-max').innerText = `MAX (${MAX_BOXES})`;
+        document.getElementById('btn-max').setAttribute('onclick', `setSliderValue(${MAX_BOXES})`);
+
+        // --- Three.js Setup ---
+        let scene, camera, renderer, controls;
+        let roomOutline, gridHelper;
+        let cubesGroup;
+        const cubesArray = [];
+
+        const container = document.getElementById('canvas-container');
+
+        function init3D() {
+            // Szene erstellen
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0f172a); // Slate-900
+
+            // Kamera erstellen (Angepasstes Sichtfeld & Distanzen für die große Halle)
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 500);
+            resetCameraPosition();
+
+            // Renderer erstellen
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // Orbit Controls für intuitive Bewegung
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxPolarAngle = Math.PI / 2 - 0.01; // Kamera nicht unter den Boden gleiten lassen
+            controls.minDistance = 10;
+            controls.maxDistance = 250;
+
+            // Beleuchtung (Angepasst an die Raumgröße)
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+            dirLight.position.set(50, 80, 50);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 0.5;
+            dirLight.shadow.camera.far = 200;
+            const d = 50; // Schattenabdeckung erweitert
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            scene.add(dirLight);
+
+            const dirLight2 = new THREE.DirectionalLight(0x3b82f6, 0.45); // Bläuliches Fülllicht
+            dirLight2.position.set(-50, 40, -50);
+            scene.add(dirLight2);
+
+            // Bodenplatte (Schattenfänger)
+            const floorGeo = new THREE.PlaneGeometry(300, 300);
+            const floorMat = new THREE.ShadowMaterial({ opacity: 0.3 });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.y = -0.01;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // Gitter als Orientierungshilfe auf dem Boden (Sichtbar skaliert)
+            gridHelper = new THREE.GridHelper(200, 50, 0x475569, 0x334155);
+            gridHelper.position.y = 0;
+            scene.add(gridHelper);
+
+            // --- Den Großen Raum visualisieren ---
+            const roomGroup = new THREE.Group();
+            
+            // Außenwände-Struktur (Drahtgitter)
+            const roomGeo = new THREE.BoxGeometry(ROOM_W, ROOM_H, ROOM_D);
+            const roomEdges = new THREE.EdgesGeometry(roomGeo);
+            const roomLineMat = new THREE.LineBasicMaterial({ color: 0x3b82f6, linewidth: 2 });
+            roomOutline = new THREE.LineSegments(roomEdges, roomLineMat);
+            roomOutline.position.set(0, ROOM_H / 2, 0);
+            roomGroup.add(roomOutline);
+
+            // Transparente Wände, um das Raumgefühl zu stärken
+            const roomFillMat = new THREE.MeshPhysicalMaterial({
+                color: 0x1e3a8a,
+                transparent: true,
+                opacity: 0.12,
+                roughness: 0.2,
+                metalness: 0.1,
+                transmission: 0.4,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+            const roomMesh = new THREE.Mesh(roomGeo, roomFillMat);
+            roomMesh.position.set(0, ROOM_H / 2, 0);
+            roomGroup.add(roomMesh);
+            
+            scene.add(roomGroup);
+
+            // --- Die kleinen Quader initialisieren ---
+            cubesGroup = new THREE.Group();
+            scene.add(cubesGroup);
+
+            generateCubePositions();
+
+            // Event-Listener für Größenänderung des Fensters
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        // Kamera zurücksetzen (Blickwinkel passend zur Größe gewählt)
+        function resetCameraPosition() {
+            camera.position.set(45, 40, 65);
+            if (controls) {
+                controls.target.set(0, ROOM_H / 2, 0);
+                controls.update();
+            }
+        }
+
+        // Vorberechnen der optimalen Gitter-Platzierung für alle Boxen
+        function generateCubePositions() {
+            // Startpunkt berechnen (Ecke unten links hinten des Raums)
+            const startX = -ROOM_W / 2 + BOX_W / 2;
+            const startY = BOX_H / 2;
+            const startZ = -ROOM_D / 2 + BOX_D / 2;
+
+            // Boxen im Gitter anlegen
+            for (let y = 0; y < COLS_Y; y++) { // Schichten von unten nach oben
+                for (let z = 0; z < COLS_Z; z++) { // Reihen von hinten nach vorne
+                    for (let x = 0; x < COLS_X; x++) { // Spalten von links nach rechts
+                        
+                        const posX = startX + (x * BOX_W);
+                        const posY = startY + (y * BOX_H);
+                        const posZ = startZ + (z * BOX_D);
+
+                        cubesArray.push({
+                            pos: new THREE.Vector3(posX, posY, posZ),
+                            mesh: null,
+                            active: false
+                        });
+                    }
+                }
+            }
+        }
+
+        // Erstellt die Geometrie und das Material für einen kleinen Quader
+        // Fugen werden abgezogen, damit man die einzelnen Quader gut voneinander abgrenzen kann
+        function createCubeMesh() {
+            const geo = new THREE.BoxGeometry(BOX_W - 0.1, BOX_H - 0.1, BOX_D - 0.1); 
+            
+            // Zufälliges Farbschema im angenehmen Grün/Türkis/Smaragd-Spektrum
+            const hue = 140 + Math.random() * 40; 
+            const color = new THREE.Color(`hsl(${hue}, 70%, 45%)`);
+
+            const mat = new THREE.MeshStandardMaterial({
+                color: color,
+                roughness: 0.2,
+                metalness: 0.1
+            });
+
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            return mesh;
+        }
+
+        // Update der dargestellten Quader basierend auf dem Slider
+        function updateCubes(targetCount) {
+            let activeCount = 0;
+            cubesArray.forEach(c => { if(c.active) activeCount++; });
+
+            if (targetCount > activeCount) {
+                // Füge Quader hinzu
+                for (let i = 0; i < cubesArray.length; i++) {
+                    if (activeCount >= targetCount) break;
+
+                    if (!cubesArray[i].active) {
+                        cubesArray[i].active = true;
+                        
+                        const mesh = createCubeMesh();
+                        mesh.position.copy(cubesArray[i].pos);
+                        
+                        // Sanfte Skalierungsanimation
+                        mesh.scale.set(0, 0, 0);
+                        cubesGroup.add(mesh);
+                        cubesArray[i].mesh = mesh;
+
+                        new AnimateScale(mesh, 1, 150);
+
+                        activeCount++;
+                    }
+                }
+            } else if (targetCount < activeCount) {
+                // Entferne Quader
+                for (let i = cubesArray.length - 1; i >= 0; i--) {
+                    if (activeCount <= targetCount) break;
+
+                    if (cubesArray[i].active) {
+                        cubesArray[i].active = false;
+                        const mesh = cubesArray[i].mesh;
+                        
+                        if (mesh) {
+                            new AnimateScale(mesh, 0, 100, () => {
+                                cubesGroup.remove(mesh);
+                                mesh.geometry.dispose();
+                                if(Array.isArray(mesh.material)) {
+                                    mesh.material.forEach(m => m.dispose());
+                                } else {
+                                    mesh.material.dispose();
+                                }
+                            });
+                        }
+                        cubesArray[i].mesh = null;
+                        activeCount--;
+                    }
+                }
+            }
+        }
+
+        // Hilfsklasse für einfache Skalierungsanimation
+        class AnimateScale {
+            constructor(mesh, targetScale, duration, callback = null) {
+                this.mesh = mesh;
+                this.target = targetScale;
+                this.duration = duration;
+                this.startScale = mesh.scale.x;
+                this.startTime = performance.now();
+                this.callback = callback;
+                
+                this.animate = this.animate.bind(this);
+                requestAnimationFrame(this.animate);
+            }
+
+            animate(now) {
+                const elapsed = now - this.startTime;
+                const progress = Math.min(elapsed / this.duration, 1);
+                
+                const ease = 1 - Math.pow(1 - progress, 3);
+                const currentScale = this.startScale + (this.target - this.startScale) * ease;
+                
+                if (this.mesh) {
+                    this.mesh.scale.set(currentScale, currentScale, currentScale);
+                }
+
+                if (progress < 1) {
+                    requestAnimationFrame(this.animate);
+                } else if (this.callback) {
+                    this.callback();
+                }
+            }
+        }
+
+        // UI-Werte aktualisieren
+        function updateUI(count) {
+            slider.value = count;
+            document.getElementById('slider-val').innerText = count;
+
+            const currentVolume = count * BOX_VOLUME;
+            const percent = (currentVolume / ROOM_VOLUME) * 100;
+
+            document.getElementById('utilized-volume').innerText = `${currentVolume.toFixed(2).replace('.', ',')} m³`;
+            document.getElementById('utilization-percent').innerText = `${percent.toFixed(1)} %`;
+            document.getElementById('utilization-bar').style.width = `${Math.min(percent, 100)}%`;
+
+            const bar = document.getElementById('utilization-bar');
+            if (percent > 85) {
+                bar.className = "bg-emerald-500 h-2.5 rounded-full transition-all duration-300";
+            } else if (percent > 50) {
+                bar.className = "bg-blue-500 h-2.5 rounded-full transition-all duration-300";
+            } else {
+                bar.className = "bg-indigo-500 h-2.5 rounded-full transition-all duration-300";
+            }
+        }
+
+        // Setzt den Slider-Wert manuell
+        function setSliderValue(val) {
+            const clampedVal = Math.max(0, Math.min(val, MAX_BOXES));
+            updateCubes(clampedVal);
+            updateUI(clampedVal);
+        }
+
+        slider.addEventListener('input', (e) => {
+            const val = parseInt(e.target.value);
+            updateCubes(val);
+            updateUI(val);
+        });
+
+        function onWindowResize() {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        document.getElementById('toggle-grid').addEventListener('click', () => {
+            gridHelper.visible = !gridHelper.visible;
+            const btn = document.getElementById('toggle-grid');
+            if (gridHelper.visible) {
+                btn.classList.remove('opacity-50');
+            } else {
+                btn.classList.add('opacity-50');
+            }
+        });
+
+        document.getElementById('reset-cam').addEventListener('click', () => {
+            resetCameraPosition();
+        });
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (controls) {
+                controls.update();
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function() {
+            init3D();
+            animate();
+            
+            // Kleine Initialbefüllung (erste Reihe mit 5 Stück)
+            setTimeout(() => {
+                setSliderValue(5);
+            }, 500);
+        };
+    </script>
+</body>
+</html>
